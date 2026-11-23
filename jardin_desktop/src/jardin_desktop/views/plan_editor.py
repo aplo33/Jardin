@@ -125,7 +125,7 @@ class PlotItem(QGraphicsRectItem):
         if self.isSelected():
             painter.setBrush(QBrush(QColor(255, 255, 255)))
             painter.setPen(QPen(QColor(40, 40, 40), 1))
-            for corner in self._corners():
+            for corner in self._corners().values():
                 painter.drawRect(QRectF(corner.x() - 5, corner.y() - 5, 10, 10))
 
     def _corners(self) -> dict[str, QPointF]:
