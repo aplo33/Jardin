@@ -66,6 +66,7 @@ DEFAULT_PLANTS = [
 ]
 
 
+
 class EditorMode:
     """Modes d'édition disponibles pour la scène."""
 
@@ -78,6 +79,8 @@ class PlotItem(QGraphicsRectItem):
     """
     Parcelle dessinée sur le plan (rectangle déplaçable et redimensionnable).
     """
+    POIGNEE = 14
+    TAILLE_MIN = 40
 
     def __init__(self, plot: PlanPlot, on_changed):
         super().__init__(
@@ -98,6 +101,9 @@ class PlotItem(QGraphicsRectItem):
             | QGraphicsRectItem.GraphicsItemFlag.ItemSendsGeometryChanges
         )
         self._apply_style()
+        self.deplacement_en_cours = False
+        self.redimensionnement_en_cours = False
+        self.position_souris = None
 
     def _apply_style(self) -> None:
         """Applique la couleur et le style de la parcelle."""
@@ -122,22 +128,31 @@ class PlotItem(QGraphicsRectItem):
     def paint(self, painter, option, widget=None) -> None:
         super().paint(painter, option, widget)
 
-        if self.isSelected():
-            painter.setBrush(QBrush(QColor(255, 255, 255)))
-            painter.setPen(QPen(QColor(40, 40, 40), 1))
-            for corner in self._corners().values():
-                painter.drawRect(QRectF(corner.x() - 5, corner.y() - 5, 10, 10))
-
-    def _corners(self) -> dict[str, QPointF]:
-        """Retourne les coins du rectangle en coordonnées locales."""
-        r = self.rect()
-        return {
-            "tl": r.topLeft(),
-            "tr": r.topRight(),
-            "bl": r.bottomLeft(),
-            "br": r.bottomRight(),
-        }
-
+        # Poignée dessinée dans le coin inférieur droit
+        rectangle = self.rect()
+        coin = rectangle.bottomRight()
+        r = self.POIGNEE
+        painter.fillRect(
+            QRectF(
+                coin.x() - r / 2,
+                coin.y() - r / 2,
+                r,
+                r,
+            ),
+            Qt.GlobalColor.blue,
+        )
+   
+    def dans_poignee(self, position):
+        rectangle = self.rect()
+        coin = rectangle.bottomRight()
+        zone = QRectF(
+            coin.x() - self.POIGNEE,
+            coin.y() - self.POIGNEE,
+            self.POIGNEE * 2,
+            self.POIGNEE * 2,
+        )
+        return zone.contains(position)
+    
     def _corner_at(self, pos: QPointF) -> str | None:
         """Retourne le coin situé sous la position donnée, s'il existe."""
         for name, corner in self._corners().items():
@@ -149,15 +164,49 @@ class PlotItem(QGraphicsRectItem):
         return None
 
     def mousePressEvent(self, event) -> None:
-        if event.button() == Qt.MouseButton.LeftButton:
-            self._resize_corner = self._corner_at(event.pos())
+        #if event.button() == Qt.MouseButton.LeftButton:
+        #    self._resize_corner = self._corner_at(event.pos())
+        #super().mousePressEvent(event)
+        pos = event.pos()  # QGraphicsSceneMouseEvent : pas de .position()
+
+        if event.button() == Qt.MouseButton.LeftButton and self.dans_poignee(pos):
+            self.redimensionnement = True
+            self.position_precedente = pos
+            event.accept()
+            return
+
+        # Laisse QGraphicsRectItem gérer le déplacement standard
+        self.setFlag(QGraphicsRectItem.GraphicsItemFlag.ItemIsMovable, True)
         super().mousePressEvent(event)
 
+   # def boundingRect(self):
+   #     marge = self.POIGNEE / 2
+   #     return self.rect().adjusted(0, 0, marge, marge)
+
     def mouseMoveEvent(self, event) -> None:
-        if self._resize_corner:
-            self._resize_to(event.scenePos())
-        else:
-            super().mouseMoveEvent(event)
+
+        if self.redimensionnement:
+            pos = event.pos()
+            dx = pos.x() - self.position_precedente.x()
+            dy = pos.y() - self.position_precedente.y()
+
+            largeur = max(self.TAILLE_MIN, self.rect().width() + dx)
+            hauteur = max(self.TAILLE_MIN, self.rect().height() + dy)
+
+            ancienne_zone = self.sceneBoundingRect()
+            self.prepareGeometryChange()  # avant le changement de géométrie
+            self.setRect(0, 0, largeur, hauteur)
+            nouvelle_zone = self.sceneBoundingRect()
+
+            if self.scene() is not None:
+                self.scene().update(ancienne_zone.united(nouvelle_zone))
+
+            self.position_precedente = pos
+            event.accept()
+            return
+
+        super().mouseMoveEvent(event)
+
 
     def mouseReleaseEvent(self, event) -> None:
         if self._resize_corner:
@@ -269,6 +318,7 @@ class MarkerItem(QGraphicsEllipseItem):
     def refresh_position(self) -> None:
         """Replace le marqueur selon le modèle."""
         self.setPos(self.marker.x * PX_PER_METER, self.marker.y * PX_PER_METER)
+        self.update()
 
     def mouseDoubleClickEvent(self, event) -> None:
         text, ok = QInputDialog.getText(
