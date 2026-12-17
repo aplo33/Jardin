@@ -71,6 +71,8 @@ class Plant:
     last_watering: datetime.date | None = None
     notes: str = ""
     image_path: str | None = None
+    rotation_cycle: int = 0
+    fertilizer_type: FertilizerType | None = None
 
     def __post_init__(self):
         """Validation des données après initialisation."""
@@ -119,6 +121,8 @@ class Plant:
             ),
             "notes": self.notes,
             "image_path": self.image_path,
+            "rotation_cycle": self.rotation_cycle,
+            "fertilizer_type": self.fertilizer_type.value if self.fertilizer_type else None,
         }
 
     @classmethod
@@ -158,4 +162,6 @@ class Plant:
             ),
             notes=data.get("notes", ""),
             image_path=data.get("image_path"),
+            rotation_cycle=data.get("rotation_cycle", 0),   
+            fertilizer_type=FertilizerType(data.get("fertilizer_type")) if data.get("fertilizer_type") else None,
         )

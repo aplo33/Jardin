@@ -34,9 +34,63 @@ class DatabaseManager:
         with sqlite3.connect(self.db_path) as conn:
             cursor = conn.cursor()
 
-            # Table pour les plantes
+            # Table pour les modèles des plantes 
+            ''' id : n° de la plante
+            name : nom de la plante
+            description : description de la plante
+            plant_type : type de la plante
+            variety : variété de la plante
+            sowing_season : saison des semis
+            planting_season : saison de plantation 
+            harvest_season : saison de récolte
+            rotation_cycle : cycle de rotation
+            rotation_cycle_type : type de rotation pour la plante ou la famille
+            fertilizer_type : type de fertilisation
+            notes : notes supplémentaires
+            image_path : chemin vers l'image de la plante
+            '''
             cursor.execute("""
-                CREATE TABLE IF NOT EXISTS plants (
+                CREATE TABLE IF NOT EXISTS plants_model (
+                    id INTEGER PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    description TEXT,
+                    plant_type TEXT,
+                    variety TEXT,
+                    sowing_season TEXT,
+                    planting_season TEXT,
+                    harvest_season TEXT,
+                    soil_type TEXT,
+                    sun_exposure TEXT,
+                    watering_frequency INTEGER,
+                    last_watering TEXT,
+                    rotation_cycle INTEGER,
+                    rotation_cycle_type TEXT,
+                    fertilizer_type TEXT,
+                    notes TEXT,
+                    image_path TEXT
+                )
+            """)
+
+            # Table pour les plantes
+            ''' id : n° de la plante
+            name : nom de la plante
+            description : description de la plante
+            plant_type : type de la plante
+            variety : variété de la plante
+            planting_date : date de plantation
+            harvest_date : date de récolte
+            soil_type : type de sol
+            sun_exposure : exposition au soleil 
+            watering_frequency : fréquence d'arrosage
+            last_watering : date du dernier arrosage
+            rotation_cycle : cycle de rotation
+            fertilizer_type : type de fertilisation
+
+            notes : notes supplémentaires
+            image_path : chemin vers l'image de la plante
+            '''
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS plants(
                     id INTEGER PRIMARY KEY,
                     name TEXT NOT NULL,
                     description TEXT,
@@ -48,6 +102,8 @@ class DatabaseManager:
                     sun_exposure TEXT,
                     watering_frequency INTEGER,
                     last_watering TEXT,
+                    rotation_cycle INTEGER,
+                    fertilizer_type TEXT,
                     notes TEXT,
                     image_path TEXT
                 )
@@ -108,6 +164,27 @@ class DatabaseManager:
             """)
 
             conn.commit()
+            add_plant = input("Voulez-vous ajouter une plante par défaut ? (o/n) : ")
+            if add_plant.lower() == "o":    
+                default_plant = Plant(
+                    id=None,
+                    name="Tomate",
+                    description="Plante de tomate",
+                    plant_type=PlantType.LEGUME,
+                    variety="Roma",
+                    planting_date=date.today(),
+                    harvest_date=None,
+                    soil_type=SoilType.HUMIFERE,
+                    sun_exposure=SunExposure.PLEIN_SOLEIL,
+                    watering_frequency=3,
+                    last_watering=date.today(),
+                    rotation_cycle=2,
+                    fertilizer_type=None,
+                    notes="Plante par défaut",
+                    image_path=None
+                )
+                self.add_plant(default_plant)
+                print("Plante par défaut ajoutée à la base de données.")
 
     # ==================== Méthodes pour les plantes ====================
 
@@ -128,9 +205,9 @@ class DatabaseManager:
                 INSERT INTO plants (
                     name, description, plant_type, variety, planting_date, 
                     harvest_date, soil_type, sun_exposure, watering_frequency, 
-                    last_watering, notes, image_path
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
+                    last_watering, notes, image_path, rotation_cycle, fertilizer_type
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
                 (
                     plant.name,
                     plant.description,
@@ -144,6 +221,8 @@ class DatabaseManager:
                     plant.last_watering.isoformat() if plant.last_watering else None,
                     plant.notes,
                     plant.image_path,
+                    plant.rotation_cycle,
+                    plant.fertilizer_type.value if plant.fertilizer_type else None,
                 ),
             )
             plant.id = cursor.lastrowid
@@ -180,6 +259,8 @@ class DatabaseManager:
                     last_watering=date.fromisoformat(row[10]) if row[10] else None,
                     notes=row[11],
                     image_path=row[12],
+                    rotation_cycle=row[13],
+                    fertilizer_type=FertilizerType(row[14]) if row[14] else None
                 )
             return None
 
@@ -211,6 +292,8 @@ class DatabaseManager:
                     last_watering=date.fromisoformat(row[10]) if row[10] else None,
                     notes=row[11],
                     image_path=row[12],
+                    rotation_cycle=row[13],
+                    fertilizer_type=FertilizerType(row[14]) if row[14] else None
                 )
                 plants.append(plant)
         return plants
